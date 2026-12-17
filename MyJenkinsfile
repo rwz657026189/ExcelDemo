@@ -1,0 +1,50 @@
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        buildDiscarder(logRotator(numToKeepStr: '10', artifactNumToKeepStr: '5'))
+    }
+
+    parameters {
+        choice(name: 'TARGET', choices: ['dev', 'test'], description: 'Target environment')
+    }
+
+    stages {
+        stage('Prepare') {
+            steps {
+                sh '''
+                    echo "Target: ${TARGET}"
+                    mkdir -p result
+                    date > result/build-info.txt
+                '''
+            }
+        }
+
+        stage('Verify') {
+            steps {
+                sh 'test -s result/build-info.txt'
+                echo 'Verification passed'
+            }
+        }
+
+        stage('Package') {
+            steps {
+                sh 'tar -czf result/test-artifact.tar.gz result/build-info.txt'
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts artifacts: 'result/**', fingerprint: true
+            cleanWs()
+        }
+        success {
+            echo 'Pipeline succeeded'
+        }
+        failure {
+            echo 'Pipeline failed'
+        }
+    }
+}
